@@ -11,7 +11,8 @@
 #     npx tsc --noEmit
 #     npm run build
 #     npx eslint "{src,libs,test}/**/*.ts" --max-warnings=0
-#     npm test -- --testPathIgnorePatterns="\.integration\.spec\.ts$" --ci
+#     npm run test:cov -- --ci
+#     node scripts/coverage-summary.js
 #
 # Note on tests: the unit suite mocks its dependencies and needs no network.
 # The integration/e2e tests (auth.integration.spec.ts and test/*.e2e-spec.ts)
@@ -54,9 +55,28 @@ jobs:
       - name: Lint
         run: npx eslint "{src,libs,test}/**/*.ts" --max-warnings=0
 
-      # Hermetic unit tests only; integration/e2e run in the job below.
-      - name: Unit tests
-        run: npm test -- --testPathIgnorePatterns="\.integration\.spec\.ts$" --ci
+      # Hermetic unit tests with coverage thresholds; integration/e2e run below.
+      - name: Unit tests & coverage
+        run: npm run test:cov -- --ci
+
+      - name: Per-module coverage summary
+        if: always()
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            node scripts/coverage-summary.js
+          else
+            echo "No coverage summary generated; skipping."
+          fi
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: |
+            coverage/lcov.info
+            coverage/coverage-summary.json
+          if-no-files-found: warn
 
   integration:
     name: Integration & e2e tests
